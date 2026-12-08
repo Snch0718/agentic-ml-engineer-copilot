@@ -38,6 +38,47 @@ The project is being developed incrementally, starting with foundational LLM int
 
 **Tests:** 3 passed.
 
+
+### Step 2: Agent Execution Loop and Tool Calling
+
+Implemented a basic rule-based AI agent architecture from scratch, without relying on agent frameworks.
+
+**Features implemented:**
+- Calculator tool with safe mathematical expression evaluation using Python AST.
+- Tool registry for registering and accessing tools.
+- Rule-based decision mechanism for selecting tools.
+- Agent execution loop with a configurable maximum number of steps.
+- Tool execution and observation handling.
+- Execution history tracking user requests, agent decisions, tool calls, and results.
+- Error handling for invalid tasks and unsupported calculations.
+
+**Agent execution workflow:**
+
+1. Receive a user task.
+2. Analyze the task and select an action.
+3. Execute the selected tool.
+4. Capture the tool output as an observation.
+5. Generate a final response.
+6. Stop when the task is complete or the maximum step limit is reached.
+
+**Example:**
+
+Input:
+`Calculate 12 * 8`
+
+Execution:
+- Agent selects the calculator tool.
+- Calculator executes `12 * 8`.
+- Tool returns `96`.
+- Agent generates `The answer is 96.`
+
+**Testing:**
+- 23 automated tests passing.
+- Tested calculator operations, invalid expressions, tool selection, execution history, and agent step limits.
+
+**Current limitation:** Tool selection is rule-based. LLM-driven reasoning and dynamic tool selection will be introduced in a later milestone.
+
+
 ## Project Structure
 
 ```text

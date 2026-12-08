@@ -1,21 +1,21 @@
 
-from app.llm.client import ask_model
+from app.agent.loop import Agent
 
 
 def main():
-    prompt = """
-    Explain what an AI agent is.
+    agent = Agent(max_steps=5)
 
-    Explain it from the perspective of a
-    machine learning engineer.
-    """
+    task = "Calculate 12 * 8"
 
-    print("Sending request to LLM...\n")
+    response = agent.run(task)
 
-    answer = ask_model(prompt)
+    print("\nFINAL ANSWER:")
+    print(response)
 
-    print("AI RESPONSE:")
-    print(answer)
+    print("\nEXECUTION HISTORY:")
+
+    for entry in agent.history:
+        print(entry)
 
 
 if __name__ == "__main__":
