@@ -1,0 +1,13 @@
+
+customer_id,age,monthly_charges,tenure,churn,contract_type
+1,25,70.5,3,1,monthly
+2,45,85.0,24,0,annual
+3,35,65.0,12,0,annual
+4,52,95.5,2,1,monthly
+5,29,72.0,8,1,monthly
+6,41,88.0,36,0,annual
+7,,78.5,15,0,monthly
+8,38,,6,1,monthly
+9,60,99.0,48,0,annual
+10,33,68.0,10,0,annual
+10,33,68.0,10,0,annual
