@@ -2,7 +2,12 @@
 import pandas as pd
 import pytest
 
-from app.agent.ml_tools import profile_dataset, recommend_model
+from app.agent.ml_tools import (
+    profile_dataset,
+    recommend_model,
+    train_baseline_model,
+    compare_models
+)
 
 
 
@@ -129,3 +134,122 @@ def test_recommend_model_rejects_single_target_value(tmp_path):
 
     with pytest.raises(ValueError, match="at least two unique values"):
         recommend_model(str(file_path), "target")
+
+
+def test_train_baseline_model_returns_classification_metrics():
+    result = train_baseline_model(
+        "data/customer_churn_training.csv",
+        "churn",
+        "random_forest"
+    )
+
+    assert result["problem_type"] == "classification"
+    assert result["model_name"] == "random_forest"
+    assert result["training_rows"] == 240
+    assert result["testing_rows"] == 60
+
+    assert "accuracy" in result["metrics"]
+    assert "precision_weighted" in result["metrics"]
+    assert "recall_weighted" in result["metrics"]
+    assert "f1_weighted" in result["metrics"]
+    assert "confusion_matrix" in result["metrics"]
+
+
+def test_train_baseline_model_excludes_customer_id():
+    result = train_baseline_model(
+        "data/customer_churn_training.csv",
+        "churn"
+    )
+
+    assert "customer_id" not in result["features_used"]
+
+
+def test_train_baseline_model_supports_logistic_regression():
+    result = train_baseline_model(
+        "data/customer_churn_training.csv",
+        "churn",
+        "logistic_regression"
+    )
+
+    assert result["model_name"] == "logistic_regression"
+
+
+def test_train_baseline_model_supports_decision_tree():
+    result = train_baseline_model(
+        "data/customer_churn_training.csv",
+        "churn",
+        "decision_tree"
+    )
+
+    assert result["model_name"] == "decision_tree"
+
+
+def test_train_baseline_model_rejects_missing_target():
+    with pytest.raises(ValueError):
+        train_baseline_model(
+            "data/customer_churn_training.csv",
+            "missing_column"
+        )
+
+
+def test_train_baseline_model_rejects_invalid_model():
+    with pytest.raises(ValueError):
+        train_baseline_model(
+            "data/customer_churn_training.csv",
+            "churn",
+            "unsupported_model"
+        )
+
+
+def test_train_baseline_model_rejects_invalid_test_size():
+    with pytest.raises(ValueError):
+        train_baseline_model(
+            "data/customer_churn_training.csv",
+            "churn",
+            test_size=1.0
+        )
+
+
+def test_train_baseline_model_rejects_missing_file():
+    with pytest.raises(FileNotFoundError):
+        train_baseline_model(
+            "data/does_not_exist.csv",
+            "churn"
+        )
+
+def test_compare_models_returns_rankings():
+    result = compare_models(
+        "data/customer_churn_training.csv",
+        "churn"
+    )
+
+    assert result["problem_type"] == "binary_classification"
+    assert result["ranking_metric"] == "f1_weighted"
+
+    assert len(result["model_rankings"]) == 3
+
+    assert result["best_model"] == "logistic_regression"
+
+
+def test_compare_models_ranks_models_by_f1():
+    result = compare_models(
+        "data/customer_churn_training.csv",
+        "churn"
+    )
+
+    rankings = result["model_rankings"]
+
+    scores = [
+        item["metrics"]["f1_weighted"]
+        for item in rankings
+    ]
+
+    assert scores == sorted(scores, reverse=True)
+
+
+def test_compare_models_rejects_missing_target():
+    with pytest.raises(ValueError):
+        compare_models(
+            "data/customer_churn_training.csv",
+            "missing_column"
+        )

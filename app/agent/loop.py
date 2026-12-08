@@ -2,6 +2,12 @@
 import re
 
 from app.agent.tools import calculate
+from app.agent.ml_tools import (
+    profile_dataset,
+    recommend_model,
+    train_baseline_model,
+    compare_models
+)
 
 
 class Agent:
@@ -13,7 +19,11 @@ class Agent:
 
         # Tool registry
         self.tools = {
-            "calculator": calculate
+            "calculator": calculate,
+            "profile_dataset": profile_dataset,
+            "recommend_model": recommend_model,
+            "train_baseline_model": train_baseline_model,
+            "compare_models": compare_models
         }
 
         # Stores the execution history
@@ -29,20 +39,28 @@ class Agent:
             raise ValueError("Task cannot be empty.")
 
         observations = observations or []
+        cleaned_task = task.strip()
 
         # If a tool has already returned a result,
         # produce the final answer.
         if observations:
-            result = observations[-1]["result"]
+           last_observation = observations[-1]
+           result = last_observation["result"]
 
-            return {
-                "type": "final",
-                "response": f"The answer is {result}."
-            }
+           if last_observation["tool"] == "calculator":
+              response = f"The answer is {result}."
+           else:
+              response = f"Task completed. Result: {result}"
 
+           return {
+               "type": "final",
+               "response": response
+          }
+
+        # Calculator routing
         match = re.fullmatch(
             r"calculate\s+(.+)",
-            task.strip(),
+            cleaned_task,
             re.IGNORECASE
         )
 
@@ -51,6 +69,72 @@ class Agent:
                 "type": "tool_call",
                 "tool": "calculator",
                 "input": match.group(1).strip()
+            }
+
+        # Dataset profiling
+        match = re.fullmatch(
+            r"profile\s+dataset\s+(.+)",
+            cleaned_task,
+            re.IGNORECASE
+        )
+
+        if match:
+            return {
+                "type": "tool_call",
+                "tool": "profile_dataset",
+                "input": match.group(1).strip()
+            }
+
+        # Model recommendation
+        match = re.fullmatch(
+            r"recommend\s+models\s+for\s+(.+?)\s+targeting\s+(\S+)",
+            cleaned_task,
+            re.IGNORECASE
+        )
+
+        if match:
+            return {
+                "type": "tool_call",
+                "tool": "recommend_model",
+                "input": {
+                    "file_path": match.group(1).strip(),
+                    "target_column": match.group(2).strip()
+                }
+            }
+
+        # Train a baseline model
+        match = re.fullmatch(
+            r"train\s+(.+?)\s+for\s+(.+?)\s+targeting\s+(\S+)",
+            cleaned_task,
+            re.IGNORECASE
+        )
+
+        if match:
+            return {
+                "type": "tool_call",
+                "tool": "train_baseline_model",
+                "input": {
+                    "model_name": match.group(1).strip(),
+                    "file_path": match.group(2).strip(),
+                    "target_column": match.group(3).strip()
+                }
+            }
+
+        # Compare multiple models
+        match = re.fullmatch(
+            r"compare\s+models\s+for\s+(.+?)\s+targeting\s+(\S+)",
+            cleaned_task,
+            re.IGNORECASE
+        )
+
+        if match:
+            return {
+                "type": "tool_call",
+                "tool": "compare_models",
+                "input": {
+                    "file_path": match.group(1).strip(),
+                    "target_column": match.group(2).strip()
+                }
             }
 
         return {
@@ -118,9 +202,18 @@ class Agent:
                 tool = self.tools[tool_name]
 
                 try:
-                    result = tool(action["input"])
+                    # Calculator and profiling take one argument.
+                    if tool_name in {
+                        "calculator",
+                        "profile_dataset"
+                    }:
+                        result = tool(action["input"])
 
-                except ValueError as error:
+                    # ML tools take named arguments.
+                    else:
+                        result = tool(**action["input"])
+
+                except (ValueError, FileNotFoundError) as error:
                     return f"Tool execution failed: {error}"
 
                 # 4. Store the observation

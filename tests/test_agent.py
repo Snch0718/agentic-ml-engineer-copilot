@@ -94,3 +94,137 @@ def test_agent_respects_max_steps():
     result = agent.run("Calculate 12 * 8")
 
     assert result == "Agent stopped: maximum steps reached."
+
+
+def test_agent_registers_all_five_tools():
+    agent = Agent()
+
+    assert set(agent.tools.keys()) == {
+        "calculator",
+        "profile_dataset",
+        "recommend_model",
+        "train_baseline_model",
+        "compare_models"
+    }
+
+
+def test_agent_selects_profile_dataset():
+    agent = Agent()
+
+    action = agent.think(
+        "Profile dataset data/customer_churn_training.csv"
+    )
+
+    assert action == {
+        "type": "tool_call",
+        "tool": "profile_dataset",
+        "input": "data/customer_churn_training.csv"
+    }
+
+
+def test_agent_selects_recommend_model():
+    agent = Agent()
+
+    action = agent.think(
+        "Recommend models for data/customer_churn_training.csv targeting churn"
+    )
+
+    assert action == {
+        "type": "tool_call",
+        "tool": "recommend_model",
+        "input": {
+            "file_path": "data/customer_churn_training.csv",
+            "target_column": "churn"
+        }
+    }
+
+
+def test_agent_selects_train_baseline_model():
+    agent = Agent()
+
+    action = agent.think(
+        "Train logistic_regression for data/customer_churn_training.csv targeting churn"
+    )
+
+    assert action == {
+        "type": "tool_call",
+        "tool": "train_baseline_model",
+        "input": {
+            "model_name": "logistic_regression",
+            "file_path": "data/customer_churn_training.csv",
+            "target_column": "churn"
+        }
+    }
+
+
+def test_agent_selects_compare_models():
+    agent = Agent()
+
+    action = agent.think(
+        "Compare models for data/customer_churn_training.csv targeting churn"
+    )
+
+    assert action == {
+        "type": "tool_call",
+        "tool": "compare_models",
+        "input": {
+            "file_path": "data/customer_churn_training.csv",
+            "target_column": "churn"
+        }
+    }
+
+
+def test_agent_executes_dataset_profiling():
+    agent = Agent()
+
+    result = agent.run(
+        "Profile dataset data/customer_churn_training.csv"
+    )
+
+    assert "Task completed. Result:" in result
+
+    tool_observation = next(
+        entry for entry in agent.history
+        if entry["role"] == "tool"
+    )
+
+    assert tool_observation["content"]["tool"] == "profile_dataset"
+    assert tool_observation["content"]["result"]["rows"] == 300
+
+
+def test_agent_executes_model_recommendation():
+    agent = Agent()
+
+    result = agent.run(
+        "Recommend models for data/customer_churn_training.csv targeting churn"
+    )
+
+    tool_observation = next(
+        entry for entry in agent.history
+        if entry["role"] == "tool"
+    )
+
+    recommendation = tool_observation["content"]["result"]
+
+    assert "Task completed. Result:" in result
+    assert recommendation["problem_type"] == "binary_classification"
+    assert "Logistic Regression" in recommendation["recommended_algorithms"]
+
+
+def test_agent_executes_model_comparison():
+    agent = Agent()
+
+    result = agent.run(
+        "Compare models for data/customer_churn_training.csv targeting churn"
+    )
+
+    tool_observation = next(
+        entry for entry in agent.history
+        if entry["role"] == "tool"
+    )
+
+    comparison = tool_observation["content"]["result"]
+
+    assert "Task completed. Result:" in result
+    assert comparison["best_model"] == "logistic_regression"
+    assert len(comparison["model_rankings"]) == 3
