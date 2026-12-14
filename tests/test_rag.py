@@ -102,6 +102,51 @@ def test_split_text_rejects_non_string():
         split_text(123)
 
 
+def test_split_text_preserves_word_boundaries():
+    text = (
+        "Machine learning models learn patterns from data. "
+        "Random forests combine multiple decision trees. "
+        "Logistic regression is used for classification."
+    )
+
+    chunks = split_text(text, chunk_size=70, chunk_overlap=10)
+
+    assert len(chunks) > 1
+    assert all(chunk.strip() for chunk in chunks)
+    assert all(not chunk.startswith(" ") for chunk in chunks)
+
+
+def test_split_text_splits_oversized_paragraph():
+    text = " ".join(
+        ["Machine learning models are useful."]
+        * 20
+    )
+
+    chunks = split_text(text, chunk_size=100, chunk_overlap=10)
+
+    assert len(chunks) > 1
+    assert all(len(chunk) <= 100 for chunk in chunks)
+
+
+def test_split_text_handles_long_sentence():
+    text = " ".join(["learning"] * 100)
+
+    chunks = split_text(text, chunk_size=80, chunk_overlap=10)
+
+    assert len(chunks) > 1
+    assert all(len(chunk) <= 80 for chunk in chunks)
+
+
+def test_split_text_handles_continuous_text():
+    text = "A" * 1200
+
+    chunks = split_text(text, chunk_size=500, chunk_overlap=50)
+
+    assert len(chunks) == 3
+    assert chunks[0][-50:] == chunks[1][:50]
+
+
+
 
 def test_embedding_model_generates_vector():
     model = EmbeddingModel()
