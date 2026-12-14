@@ -229,3 +229,53 @@ def test_agent_executes_model_comparison():
     assert "Task completed. Result:" in result
     assert comparison["best_model"] == "logistic_regression"
     assert len(comparison["model_rankings"]) == 3
+
+
+def test_agent_preserves_history_between_runs():
+    agent = Agent()
+
+    agent.run("Calculate 12 * 8")
+    agent.run("Calculate 10 + 5")
+
+    user_messages = [
+        message
+        for message in agent.history
+        if message["role"] == "user"
+    ]
+
+    assert len(user_messages) == 2
+    assert user_messages[0]["content"] == "Calculate 12 * 8"
+    assert user_messages[1]["content"] == "Calculate 10 + 5"
+
+
+def test_agent_saves_and_restores_memory(tmp_path):
+    agent = Agent()
+
+    agent.run("Calculate 12 * 8")
+
+    file_path = tmp_path / "agent_memory.json"
+
+    agent.save_memory(str(file_path))
+
+    restored_agent = Agent()
+    restored_agent.load_memory(str(file_path))
+
+    assert restored_agent.history == agent.history
+
+
+def test_agent_clears_memory():
+    agent = Agent()
+
+    agent.run("Calculate 12 * 8")
+    agent.clear_memory()
+
+    assert agent.history == []
+
+
+def test_agent_respects_memory_limit():
+    agent = Agent(max_memory_messages=3)
+
+    agent.run("Calculate 12 * 8")
+    agent.run("Calculate 10 + 5")
+
+    assert len(agent.history) == 3
