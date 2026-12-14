@@ -96,7 +96,7 @@ def test_agent_respects_max_steps():
     assert result == "Agent stopped: maximum steps reached."
 
 
-def test_agent_registers_all_five_tools():
+def test_agent_registers_all_six_tools():
     agent = Agent()
 
     assert set(agent.tools.keys()) == {
@@ -104,7 +104,8 @@ def test_agent_registers_all_five_tools():
         "profile_dataset",
         "recommend_model",
         "train_baseline_model",
-        "compare_models"
+        "compare_models",
+        "search_knowledge_base"
     }
 
 

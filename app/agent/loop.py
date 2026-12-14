@@ -8,59 +8,51 @@ from app.agent.ml_tools import (
     train_baseline_model,
     compare_models
 )
+from app.rag.rag_tools import search_knowledge_base
 
 
 class Agent:
-    def __init__(self, max_steps=5):
+    def __init__(self, max_steps: int = 5):
         if max_steps < 1:
             raise ValueError("max_steps must be at least 1.")
 
         self.max_steps = max_steps
+        self.history = []
 
-        # Tool registry
         self.tools = {
             "calculator": calculate,
             "profile_dataset": profile_dataset,
             "recommend_model": recommend_model,
             "train_baseline_model": train_baseline_model,
-            "compare_models": compare_models
+            "compare_models": compare_models,
+            "search_knowledge_base": search_knowledge_base
         }
 
-        # Stores the execution history
-        self.history = []
-
     def think(self, task: str, observations=None) -> dict:
-        """
-        Decide the next action based on the task
-        and previous tool observations.
-        """
+        """Select a tool using rule-based task routing."""
 
-        if not task or not task.strip():
+        if not isinstance(task, str) or not task.strip():
             raise ValueError("Task cannot be empty.")
 
-        observations = observations or []
-        cleaned_task = task.strip()
+        # Generate a final response after receiving a tool observation.
+        if observations is not None:
+            result = observations[-1]
 
-        # If a tool has already returned a result,
-        # produce the final answer.
-        if observations:
-           last_observation = observations[-1]
-           result = last_observation["result"]
+            if isinstance(result, (int, float)):
+                return {
+                    "type": "final",
+                    "response": f"The answer is {result}."
+                }
 
-           if last_observation["tool"] == "calculator":
-              response = f"The answer is {result}."
-           else:
-              response = f"Task completed. Result: {result}"
+            return {
+                "type": "final",
+                "response": f"Task completed. Result: {result}"
+            }
 
-           return {
-               "type": "final",
-               "response": response
-          }
-
-        # Calculator routing
-        match = re.fullmatch(
+        # Calculator
+        match = re.match(
             r"calculate\s+(.+)",
-            cleaned_task,
+            task,
             re.IGNORECASE
         )
 
@@ -68,13 +60,13 @@ class Agent:
             return {
                 "type": "tool_call",
                 "tool": "calculator",
-                "input": match.group(1).strip()
+                "input": match.group(1)
             }
 
         # Dataset profiling
-        match = re.fullmatch(
+        match = re.match(
             r"profile\s+dataset\s+(.+)",
-            cleaned_task,
+            task,
             re.IGNORECASE
         )
 
@@ -82,13 +74,13 @@ class Agent:
             return {
                 "type": "tool_call",
                 "tool": "profile_dataset",
-                "input": match.group(1).strip()
+                "input": match.group(1)
             }
 
         # Model recommendation
-        match = re.fullmatch(
+        match = re.match(
             r"recommend\s+models\s+for\s+(.+?)\s+targeting\s+(\S+)",
-            cleaned_task,
+            task,
             re.IGNORECASE
         )
 
@@ -97,15 +89,15 @@ class Agent:
                 "type": "tool_call",
                 "tool": "recommend_model",
                 "input": {
-                    "file_path": match.group(1).strip(),
-                    "target_column": match.group(2).strip()
+                    "file_path": match.group(1),
+                    "target_column": match.group(2)
                 }
             }
 
-        # Train a baseline model
-        match = re.fullmatch(
+        # Baseline model training
+        match = re.match(
             r"train\s+(.+?)\s+for\s+(.+?)\s+targeting\s+(\S+)",
-            cleaned_task,
+            task,
             re.IGNORECASE
         )
 
@@ -114,16 +106,16 @@ class Agent:
                 "type": "tool_call",
                 "tool": "train_baseline_model",
                 "input": {
-                    "model_name": match.group(1).strip(),
-                    "file_path": match.group(2).strip(),
-                    "target_column": match.group(3).strip()
+                    "model_name": match.group(1),
+                    "file_path": match.group(2),
+                    "target_column": match.group(3)
                 }
             }
 
-        # Compare multiple models
-        match = re.fullmatch(
+        # Model comparison
+        match = re.match(
             r"compare\s+models\s+for\s+(.+?)\s+targeting\s+(\S+)",
-            cleaned_task,
+            task,
             re.IGNORECASE
         )
 
@@ -132,11 +124,28 @@ class Agent:
                 "type": "tool_call",
                 "tool": "compare_models",
                 "input": {
-                    "file_path": match.group(1).strip(),
-                    "target_column": match.group(2).strip()
+                    "file_path": match.group(1),
+                    "target_column": match.group(2)
                 }
             }
 
+        # RAG knowledge-base search
+        match = re.match(
+            r"search\s+knowledge\s+base\s+for\s+(.+)",
+            task,
+            re.IGNORECASE
+        )
+
+        if match:
+            return {
+                "type": "tool_call",
+                "tool": "search_knowledge_base",
+                "input": {
+                    "question": match.group(1)
+                }
+            }
+
+        # Unknown task
         return {
             "type": "final",
             "response": (
@@ -145,11 +154,9 @@ class Agent:
         }
 
     def run(self, task: str) -> str:
-        """
-        Execute the agent loop.
-        """
+        """Execute the agent's Think -> Act -> Observe loop."""
 
-        if not task or not task.strip():
+        if not isinstance(task, str) or not task.strip():
             raise ValueError("Task cannot be empty.")
 
         self.history = [
@@ -165,23 +172,22 @@ class Agent:
         print(f"Task: {task}")
 
         for step in range(self.max_steps):
-
             print(f"\nStep {step + 1}")
 
-            # 1. Decide what to do
-            action = self.think(task, observations)
+            action = self.think(
+                task,
+                observations if observations else None
+            )
+
+            print(f"Action: {action}")
 
             self.history.append({
                 "role": "assistant",
                 "content": action
             })
 
-            print(f"Action: {action}")
-
-            # 2. Check whether the agent is finished
+            # Return final response.
             if action["type"] == "final":
-                print("Agent finished.")
-
                 self.history.append({
                     "role": "final",
                     "content": action["response"]
@@ -189,47 +195,34 @@ class Agent:
 
                 return action["response"]
 
-            # 3. Execute the requested tool
-            if action["type"] == "tool_call":
+            # Execute selected tool.
+            tool_name = action["tool"]
 
-                tool_name = action["tool"]
+            if tool_name not in self.tools:
+                return f"Unknown tool: {tool_name}"
 
-                if tool_name not in self.tools:
-                    raise ValueError(
-                        f"Unknown tool: {tool_name}"
-                    )
+            tool = self.tools[tool_name]
 
-                tool = self.tools[tool_name]
+            try:
+                if isinstance(action["input"], dict):
+                    result = tool(**action["input"])
+                else:
+                    result = tool(action["input"])
 
-                try:
-                    # Calculator and profiling take one argument.
-                    if tool_name in {
-                        "calculator",
-                        "profile_dataset"
-                    }:
-                        result = tool(action["input"])
+            except (ValueError, FileNotFoundError) as error:
+                result = {"error": str(error)}
 
-                    # ML tools take named arguments.
-                    else:
-                        result = tool(**action["input"])
+            observations.append(result)
 
-                except (ValueError, FileNotFoundError) as error:
-                    return f"Tool execution failed: {error}"
+            print(f"Observation: {result}")
 
-                # 4. Store the observation
-                observation = {
+            # Preserve tool metadata and result in execution history.
+            self.history.append({
+                "role": "tool",
+                "content": {
                     "tool": tool_name,
-                    "input": action["input"],
                     "result": result
                 }
-
-                observations.append(observation)
-
-                self.history.append({
-                    "role": "tool",
-                    "content": observation
-                })
-
-                print(f"Observation: {result}")
+            })
 
         return "Agent stopped: maximum steps reached."
